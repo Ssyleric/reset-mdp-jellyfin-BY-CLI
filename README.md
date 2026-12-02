@@ -1,28 +1,28 @@
-# Reset du mot de passe d’un utilisateur Jellyfin via CLI (LXC)
+# Reset of the password of a Jellyfin user through CLI (LXC)
 
-## 🎯 Objectif
+## 🎯 Objective
 
-Réinitialiser le mot de passe d’un utilisateur Jellyfin (`USER$` dans cet exemple) **sans recréer le compte**, directement depuis le conteneur LXC, quand l’interface web affiche *Connection Failure* ou que le mot de passe est perdu.
+Reset the password of a Jellyfin user (`USER$` in this example) **without recreating the account**, directly from the LXC container, when the web interface shows *Connection Failure* or when the password is lost.
 
-Environnement :
+Environment:
 
-- Jellyfin installé dans un LXC Ubuntu
-- Base SQLite : `/var/lib/jellyfin/data/jellyfin.db`
-- Accès root au LXC
+- Jellyfin installed in an Ubuntu LXC
+- SQLite database: `/var/lib/jellyfin/data/jellyfin.db`
+- Root access to the LXC
 
 ---
 
-## 1. Se connecter au conteneur Jellyfin
+## 1. Connect to the Jellyfin container
 
-Depuis l’hôte Proxmox (PVE), en root :
+From the Proxmox host (PVE), as root:
 
 ```bash
 pct enter <CTID_JELLYFIN>
 ```
 
-(Le prompt devient alors `root@jellyfin:/#`.)
+(The prompt then becomes `root@jellyfin:/#`.)
 
-Vérifier que Jellyfin tourne et écoute sur le port 8096 :
+Check that Jellyfin is running and listening on port 8096:
 
 ```bash
 systemctl status jellyfin.service
@@ -31,7 +31,7 @@ ss -lntp | grep -E '8096|8920' || echo "Rien n'écoute sur 8096/8920"
 
 ---
 
-## 2. Arrêter proprement le service Jellyfin
+## 2. Stop the Jellyfin service cleanly
 
 ```bash
 systemctl stop jellyfin.service
@@ -39,22 +39,22 @@ systemctl stop jellyfin.service
 
 ---
 
-## 3. Sauvegarder la base de données Jellyfin
+## 3. Back up the Jellyfin database
 
-Se placer dans le répertoire des données :
+Go to the data directory:
 
 ```bash
 cd /var/lib/jellyfin/data
 ls jellyfin.db
 ```
 
-Créer une sauvegarde horodatée :
+Create a timestamped backup:
 
 ```bash
 cp jellyfin.db jellyfin.db.bak_$(date +%F_%H-%M-%S)
 ```
 
-> En cas de problème, il suffira de restaurer :
+> In case of a problem, it is enough to restore:
 >
 > ```bash
 > systemctl stop jellyfin.service
@@ -64,76 +64,76 @@ cp jellyfin.db jellyfin.db.bak_$(date +%F_%H-%M-%S)
 
 ---
 
-## 4. Vérifier la liste des utilisateurs
+## 4. Check the list of users
 
-Installer `sqlite3` si nécessaire :
+Install `sqlite3` if necessary:
 
 ```bash
 apt update
 apt install -y sqlite3
 ```
 
-Lister les utilisateurs Jellyfin :
+List the Jellyfin users:
 
 ```bash
 sqlite3 jellyfin.db "SELECT Id, Username FROM Users;"
 ```
 
-Repérer l’utilisateur cible, par exemple : USER$.
+Identify the target user, for example: USER$.
 
 ---
 
-## 5. Réinitialiser le mot de passe de l’utilisateur
+## 5. Reset the password of the user
 
-Mettre le champ `Password` à `NULL` pour l’utilisateur :
+Set the `Password` field to `NULL` for the user:
 
 ```bash
 sqlite3 jellyfin.db "UPDATE Users SET Password=NULL WHERE Username='USER$';"
 ```
 
-Vérifier :
+Check:
 
 ```bash
 sqlite3 jellyfin.db "SELECT Username, Password FROM Users WHERE Username='USER$';"
 ```
 
-Résultat attendu :
+Expected result:
 
 ```text
 USER$|
 ```
 
-(Colonne `Password` vide)
+(Empty `Password` column)
 
 ---
 
-## 6. Redémarrer Jellyfin
+## 6. Restart Jellyfin
 
 ```bash
 systemctl start jellyfin.service
 systemctl status jellyfin.service
 ```
 
-Le service doit repasser en `active (running)`.
+The service must go back to `active (running)`.
 
 ---
 
-## 7. Connexion et changement de mot de passe
+## 7. Login and password change
 
-1. Ouvrir l’interface Jellyfin :`http://<IP_LXC_JELLYFIN>:8096`
-2. S’authentifier avec :
-   - **Utilisateur** : USER$
-   - **Mot de passe** : **laisser vide**
-3. Une fois connecté, aller dans :
-   - **Tableau de bord → Utilisateurs → USER$ → Mot de passe**
-   - Définir un **nouveau mot de passe** sécurisé.
+1. Open the Jellyfin interface: `http://<IP_LXC_JELLYFIN>:8096`
+2. Authenticate with:
+   - **User**: USER$
+   - **Password**: **leave empty**
+3. Once logged in, go to:
+   - **Dashboard → Users → USER$ → Password**
+   - Set a secure **new password**.
 
 ---
 
-## 8. Récapitulatif des commandes utilisées
+## 8. Summary of the commands used
 
 ```bash
-# Dans le LXC Jellyfin
+# In the Jellyfin LXC
 systemctl stop jellyfin.service
 
 cd /var/lib/jellyfin/data
@@ -151,9 +151,9 @@ systemctl status jellyfin.service
 
 ## Notes
 
-- Cette méthode ne supprime **aucun utilisateur** ni profils.
-- Toujours conserver au moins **une sauvegarde** de `jellyfin.db` avant modification.
-- La procédure est réutilisable pour n’importe quel utilisateur en changeant simplement :
+- This method does not delete **any user** or profile.
+- Always keep at least **one backup** of `jellyfin.db` before modification.
+- The procedure is reusable for any user by simply changing:
   ```sql
   WHERE Username='nom_utilisateur';
   ```
